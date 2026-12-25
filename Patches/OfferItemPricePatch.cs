@@ -1,8 +1,9 @@
 using System.Reflection;
+using EFT;
 using EFT.InventoryLogic;
 using EFT.UI.Ragfair;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace SptCurrencyConverter.Patches
@@ -25,20 +26,17 @@ namespace SptCurrencyConverter.Patches
                 return;
 
             var req = offer.Requirements[0];
-            if (!CurrencyConverter.TryGetRubBracket(req.IntCount, req.TemplateId, out var bracket))
+            var currencyId = CurrencyConverter.IdText(req.TemplateId);
+            if (!CurrencyConverter.TryGetRubBracket(req.IntCount, currencyId, out var bracket))
                 return;
 
             var label = __instance._priceLabel;
             if (label == null || !label.gameObject.activeSelf)
                 return;
 
-            if (!CurrencyUtil.TryGetCurrencyType(req.TemplateId, out var type))
-                return;
-
-            var symbol = CurrencyUtil.GetCurrencyChar(type) ?? "";
-            var hex = CurrencyUtil.CurrencyColors.TryGetValue(type, out var color)
-                ? ColorUtility.ToHtmlStringRGBA(color)
-                : "FFFFFFFF";
+            var euro = currencyId == TraderRates.EuroId;
+            var symbol = euro ? "\u20AC" : "$";
+            var hex = euro ? "6FA8FFFF" : "7BD97BFF";
 
             label.text = $"{label.text}<color=#{hex}>{symbol}</color> ({bracket})";
 

@@ -1,8 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- SPT 5.0: IL2CPP, BepInEx 6, .NET 10. Start the game once first so BepInEx\interop exists. -->
   <PropertyGroup>
-    <TargetFramework>netstandard2.1</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>SptCurrencyConverter</AssemblyName>
+    <Version>2.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <RootNamespace>SptCurrencyConverter</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
@@ -10,65 +13,32 @@
   </PropertyGroup>
   <Import Project="Directory.Build.props.user" Condition="Exists('Directory.Build.props.user')" />
   <PropertyGroup>
-    <TarkovDir Condition="'$(TarkovDir)' == ''">C:\SPT</TarkovDir>
-    <ManagedDir>$(TarkovDir)\EscapeFromTarkov_Data\Managed</ManagedDir>
+    <TarkovDir Condition="'$(TarkovDir)' == ''">E:\Games\Tarkov SPT</TarkovDir>
+    <Interop>$(TarkovDir)\BepInEx\interop</Interop>
+    <SptPlugins>$(TarkovDir)\BepInEx\plugins\sptushonka</SptPlugins>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Game assemblies -->
-    <Reference Include="Assembly-CSharp">
-      <HintPath>$(ManagedDir)\Assembly-CSharp.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Comfort">
-      <HintPath>$(ManagedDir)\Comfort.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine">
-      <HintPath>$(ManagedDir)\UnityEngine.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.CoreModule">
-      <HintPath>$(ManagedDir)\UnityEngine.CoreModule.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="UnityEngine.UI">
-      <HintPath>$(ManagedDir)\UnityEngine.UI.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Unity.TextMeshPro">
-      <HintPath>$(ManagedDir)\Unity.TextMeshPro.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="Sirenix.Serialization">
-      <HintPath>$(ManagedDir)\Sirenix.Serialization.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
+    <!-- Game + Unity interop assemblies -->
+    <Reference Include="$(Interop)\*.dll" Private="false" />
 
-    <!-- BepInEx / Harmony -->
-    <Reference Include="BepInEx">
-      <HintPath>$(TarkovDir)\BepInEx\core\BepInEx.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="0Harmony">
-      <HintPath>$(TarkovDir)\BepInEx\core\0Harmony.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
+    <Reference Include="$(TarkovDir)\BepInEx\core\BepInEx.Core.dll" Private="false" />
+    <Reference Include="$(TarkovDir)\BepInEx\core\BepInEx.Unity.IL2CPP.dll" Private="false" />
+    <Reference Include="$(TarkovDir)\BepInEx\core\BepInEx.Unity.Common.dll" Private="false" />
+    <Reference Include="$(TarkovDir)\BepInEx\core\0Harmony.dll" Private="false" />
+    <Reference Include="$(TarkovDir)\BepInEx\core\Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="$(TarkovDir)\BepInEx\core\Il2CppInterop.Common.dll" Private="false" />
 
-    <!-- SPT client reflection/patching helpers -->
-    <Reference Include="spt-reflection">
-      <HintPath>$(TarkovDir)\BepInEx\plugins\spt\spt-reflection.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
+    <Reference Include="$(SptPlugins)\SPTushonka.Common.dll" Private="false" />
+    <Reference Include="$(SptPlugins)\SPTushonka.Reflection.dll" Private="false" />
   </ItemGroup>
 
-  <!-- After building, drop the DLL straight into your plugins folder for fast iteration -->
+  <Target Name="CheckInterop" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(Interop)\Assembly-CSharp.dll')" Text="No Assembly-CSharp.dll in $(Interop). Set -p:TarkovDir to your SPT 5.0 folder and launch the game once." />
+  </Target>
+
   <Target Name="DeployToPlugins" AfterTargets="Build" Condition="Exists('$(TarkovDir)\BepInEx\plugins')">
-    <ItemGroup>
-      <DeployFiles Include="$(TargetDir)$(AssemblyName).dll" />
-    </ItemGroup>
-    <MakeDir Directories="$(TarkovDir)\BepInEx\plugins\SptCurrencyConverter" />
-    <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(TarkovDir)\BepInEx\plugins\SptCurrencyConverter" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(TarkovDir)\BepInEx\plugins" />
   </Target>
 
 </Project>

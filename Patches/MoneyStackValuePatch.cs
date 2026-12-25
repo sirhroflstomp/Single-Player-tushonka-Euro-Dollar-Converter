@@ -2,7 +2,7 @@ using System.Reflection;
 using EFT.InventoryLogic;
 using EFT.UI.DragAndDrop;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using TMPro;
 using UnityEngine;
 
@@ -20,14 +20,16 @@ namespace SptCurrencyConverter.Patches
         [PatchPostfix]
         public static void Postfix(GridItemView __instance)
         {
-            if (!(__instance.Item is Money money))
+            // A plain "is Money" check doesn't work across the IL2CPP boundary.
+            var money = __instance.Item?.TryCast<Money>();
+            if (money == null)
                 return;
 
             var label = __instance.ItemValue;
             if (label == null)
                 return;
 
-            if (!CurrencyConverter.TryGetRubBracket(money.StackObjectsCount, money.TemplateId, out var bracket))
+            if (!CurrencyConverter.TryGetRubBracket(money.StackObjectsCount, CurrencyConverter.IdText(money.TemplateId), out var bracket))
                 return;
 
             __instance.UpdateItemValue($"{__instance.CurrentItemValue}\n<size={LineSize}><color=#FFFFFFFF>({bracket})</color></size>");

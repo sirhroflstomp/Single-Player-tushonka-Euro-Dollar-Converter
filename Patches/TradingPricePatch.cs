@@ -1,8 +1,7 @@
 using System.Reflection;
-using EFT.Trading;
 using EFT.UI.DragAndDrop;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using TMPro;
 using UnityEngine;
 
@@ -17,7 +16,7 @@ namespace SptCurrencyConverter.Patches
         }
 
         [PatchPostfix]
-        public static void Postfix(TradingItemView __instance, Trader.ItemPrice? price)
+        public static void Postfix(TradingItemView __instance, object price)
         {
             var label = __instance._price;
             if (label == null)
@@ -25,10 +24,13 @@ namespace SptCurrencyConverter.Patches
 
             Reset(label);
 
-            if (price == null)
+            var value = CurrencyConverter.Unwrap(price);
+            if (value == null)
                 return;
 
-            if (!CurrencyConverter.TryGetRubBracket(price.Value.Amount, price.Value.CurrencyId, out var bracket))
+            var amount = System.Convert.ToInt32(CurrencyConverter.Member(value, "Amount"));
+            var currencyId = CurrencyConverter.IdText(CurrencyConverter.Member(value, "CurrencyId"));
+            if (!CurrencyConverter.TryGetRubBracket(amount, currencyId, out var bracket))
                 return;
 
             label.text = $"{label.text}\n<size=80%><color=#FFFFFFFF>({bracket})</color></size>";

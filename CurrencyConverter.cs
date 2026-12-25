@@ -1,31 +1,22 @@
 using System;
 using System.Globalization;
-using Comfort.Common;
-using EFT;
-using EFT.HandBook;
-using EFT.InventoryLogic;
+using System.Reflection;
 
 namespace SptCurrencyConverter
 {
     internal static class CurrencyConverter
     {
-        public static bool TryGetRubBracket(int amount, MongoID? currencyId, out string bracket)
+        public static bool TryGetRubBracket(int amount, string currencyId, out string bracket)
         {
             bracket = null;
 
-            if (Plugin.Enabled == null || !Plugin.Enabled.Value)
+            if (Plugin.Enabled == null || !Plugin.Enabled.Value || amount <= 0)
                 return false;
 
-            if (currencyId == null || amount <= 0)
+            if (currencyId != TraderRates.DollarId && currencyId != TraderRates.EuroId)
                 return false;
 
-            if (!CurrencyUtil.TryGetCurrencyType(currencyId, out var type))
-                return false;
-
-            if (type != ECurrencyType.USD && type != ECurrencyType.EUR)
-                return false;
-
-            var rate = GetRate(type);
+            var rate = GetRate(currencyId == TraderRates.EuroId);
             if (rate <= 0)
                 return false;
 
@@ -34,44 +25,39 @@ namespace SptCurrencyConverter
             return true;
         }
 
-        private static float GetRate(ECurrencyType type)
+        private static float GetRate(bool euro)
         {
-            if (Plugin.ConversionSource != null &&
-                Plugin.ConversionSource.Value == RateSource.LiveTraderRates &&
-                TryGetLiveRate(type, out var liveRate))
+            if (Plugin.ConversionSource.Value == RateSource.LiveTraderRates)
             {
-                return liveRate;
+                var live = euro ? TraderRates.GetEur() : TraderRates.GetUsd();
+                if (live > 0)
+                    return live;
             }
 
-            var usd = Plugin.ManualFallbackRate?.Value ?? 95f;
-            return type == ECurrencyType.EUR ? usd * 1.08f : usd;
+            return euro ? Plugin.FallbackEur.Value : Plugin.FallbackUsd.Value;
         }
 
-        // A currency item's own handbook price IS its RUB value -- same number the game
-        // uses for trader math and ragfair taxes.
-        private static bool TryGetLiveRate(ECurrencyType type, out float rate)
+        // IL2CPP wraps fields as properties and nullables as objects with HasValue/Value.
+        // These helpers accept either shape.
+        public static object Unwrap(object value)
         {
-            rate = 0f;
+            if (value != null && Member(value, "HasValue") is bool hasValue)
+                return hasValue ? Member(value, "Value") : null;
 
-            try
-            {
-                var handbook = Singleton<Handbook>.Instance;
-                if (handbook == null)
-                    return false;
+            return value;
+        }
 
-                var id = type == ECurrencyType.USD ? CurrencyUtil.DOLLAR_ID : CurrencyUtil.EURO_ID;
-                var price = handbook.GetBasePrice(id);
-                if (price <= 0)
-                    return false;
+        public static string IdText(object id) => Unwrap(id)?.ToString();
 
-                rate = (float)price;
-                return true;
-            }
-            catch (Exception e)
-            {
-                Plugin.Log?.LogWarning($"Rate lookup failed, using fallback: {e.Message}");
-                return false;
-            }
+        public static object Member(object target, string name)
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            var type = target.GetType();
+            var property = type.GetProperty(name, flags);
+            if (property != null)
+                return property.GetValue(target);
+
+            return type.GetField(name, flags)?.GetValue(target);
         }
     }
 }
